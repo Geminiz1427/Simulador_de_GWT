@@ -1,0 +1,9 @@
+# Los .sh y los CSV de referencia deben conservar saltos de línea LF (las pruebas doradas comparan texto exacto).
+* text=auto
+*.sh text eol=lf
+*.java text eol=lf
+*.csv text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.map text eol=lf
+*.txt text eol=lf
