@@ -13,3 +13,4 @@ Se realizó uso de IA principalmente para consultas.
 3er commit:
 - Sugerencias como: escribir mi excepcion(busqué lo mínimo necesario para aplicar).
 - Que genere los .csv(carpeta golden).
+- A entender un error pues al ejecutar "bash test.sh" resultaba en Ok las 13 semanas, sin embargo resultaba falla en E2E: "FALLA E2E: demo_prioridad/broadcasts.csv: difiere.". Al consultar el error, leí que el error podria ser un salto de linea y, efectivamente habia un .csv que terminaba con doble salto de linea: tests/golden/demo_prioridad/stats.csv. 
