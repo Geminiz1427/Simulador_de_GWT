@@ -1,7 +1,14 @@
 package workspace;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.Random;
+
 /**
- * Pruebas sin dependencias externas. Uso: java -cp out workspace.TestMain [--case S01..S09].
+ * Pruebas sin dependencias externas. Uso: java -cp out workspace.TestMain [--case S01..S13|E2E].
  * Código de salida: 0 todo bien, 1 alguna falla, 3 hay casos pendientes (aún no implementados), 2 uso incorrecto.
  * Cada prueba incluye una aserción falsable y dice qué defecto detectaría.
  */
@@ -23,8 +30,8 @@ public final class TestMain {
     public static void main(String[] args) {
         String only = null;
         if (args.length == 2 && args[0].equals("--case")) only = args[1];
-        else if (args.length != 0) { System.err.println("Uso: TestMain [--case S01..S09]"); System.exit(2); }
-        String[] names = {"S01", "S02", "S03", "S04", "S05", "S06", "S07", "S08", "S09"};
+        else if (args.length != 0) { System.err.println("Uso: TestMain [--case S01..S13|E2E]"); System.exit(2); }
+        String[] names = {"S01", "S02", "S03", "S04", "S05", "S06", "S07", "S08", "S09", "S10", "S11", "S12", "S13", "E2E"};
         int ok = 0, fail = 0, pend = 0;
         boolean matched = false;
         for (String n : names) {
@@ -53,6 +60,11 @@ public final class TestMain {
             case "S07": s07(); return true;
             case "S08": s08(); return true;
             case "S09": s09(); return true;
+            case "S10": s10(); return true;
+            case "S11": s11(); return true;
+            case "S12": s12(); return true;
+            case "S13": s13(); return true;
+            case "E2E": e2e(); return true;
             default: return false;
         }
     }
@@ -287,5 +299,213 @@ public final class TestMain {
         eq(1000, t.get(100), "valor de la clave que causó el crecimiento");
         check(t.checkInvariant(), "invariante tras rehash");
         System.out.println("OK S09: α=n/m, crecimiento solo con n+1>m, rehash conserva claves y buckets (detectaría perder nodos o un índice mal recalculado)");
+    }
+
+    private static void eqB(boolean x, boolean y, String what) {
+        if (x != y) throw new AssertionError(what + ": lista y matriz discrepan");
+    }
+
+    // ---------------------------------------------------------------- S10
+    private static void s10() {
+        BroadcastTotals tot = new BroadcastTotals();
+        check(!tot.containsKey(3), "ausencia");
+        eq(-1, tot.get(3), "get de ausente");
+        int n = tot.countByModule(0, new int[] {0, 2, 2, 5});
+        eq(2, n, "el receptor 2 no se cuenta dos veces");
+        eq(1, tot.get(0), "frecuencia del origen");
+        tot.put(0, 9);
+        eq(9, tot.get(0), "actualización de map");
+        tot.addFrequency(0);
+        eq(10, tot.get(0), "frecuencia tras actualización");
+        // contraste de los dos Sets (hash y AVL) con dos caminos al mismo receptor
+        BroadcastTotals hashSide = new BroadcastTotals(), avlSide = new BroadcastTotals();
+        int[] reached = {0, 2, 3, 2, 3, 7};          // 2 y 3 llegan por dos caminos
+        eq(3, hashSide.countByModule(0, reached), "Set hash: receptores distintos");
+        eq(3, avlSide.countByModuleOrdered(0, reached), "Set AVL: receptores distintos");
+        BroadcastTotals.ReceiverSet hs = new BroadcastTotals.ReceiverSet();
+        BroadcastTotals.OrderedReceiverSet os = new BroadcastTotals.OrderedReceiverSet();
+        for (int m : new int[] {4, 9, 4, 1, 9, 9}) eqB(hs.add(m), os.add(m), "add en ambos Sets");
+        eq(3, hs.size(), "tamaño hash"); eq(hs.size(), os.size(), "tamaños iguales");
+        check(hs.contains(9) && os.contains(9) && !hs.contains(5) && !os.contains(5), "pertenencia y ausencia iguales");
+        // el módulo origen no cuenta como receptor aunque aparezca en el alcance
+        eq(0, new BroadcastTotals().countByModule(4, new int[] {4}), "solo el origen: cero receptores");
+        eq(0, new BroadcastTotals().countByModule(4, null), "sin alcance: cero receptores");
+        System.out.println("OK S10: dos caminos al mismo receptor cuentan una vez en el Set hash y en el AVL (detectaría un Set que no compara la clave)");
+    }
+
+    private static GraphView diamond(GraphView g) {
+        g.addEdge(0, 1); g.addEdge(0, 2); g.addEdge(1, 3); g.addEdge(2, 3);
+        return g;
+    }
+
+    // ---------------------------------------------------------------- S11
+    private static void s11() {
+        GraphView[] gs = {diamond(new WorkspaceGraph(5)), diamond(new MatrixGraph(5))};   // vértice 4 aislado
+        int[][] dists = new int[2][5];
+        for (int k = 0; k < 2; k++) {
+            GraphView g = gs[k];
+            eq(3, g.reach(0, dists[k]), "alcanzados desde 0 (" + (k == 0 ? "lista" : "matriz") + ")");
+            int[] want = {0, 1, 1, 2, -1};
+            for (int v = 0; v < 5; v++) eq(want[v], dists[k][v], "distancia a " + v);
+            check(!g.addEdge(0, 1) && !g.addEdge(1, 0) && !g.addEdge(2, 2), "duplicado y autoenlace se rechazan");
+            check(g.hasEdge(3, 1) && g.hasEdge(1, 3), "simetría");
+            eq(2, g.outDegree(3), "grado de 3"); eq(0, g.outEdges(1)[0], "vecinos ascendentes de 1: primero 0"); eq(3, g.outEdges(1)[1], "vecinos ascendentes de 1: luego 3");
+            eq(0, g.reach(4, dists[k]), "desde el aislado solo se alcanza a sí mismo"); eq(0, dists[k][4], "fuente a distancia 0");
+            check(g.removeEdge(1, 3) && !g.hasEdge(3, 1) && !g.removeEdge(1, 3), "baja de arista en ambas orientaciones");
+            g.reach(0, dists[k]);
+            eq(2, dists[k][3], "3 sigue a 2 saltos por 0-2-3");
+            g.removeEdge(0, 2);
+            g.reach(0, dists[k]);
+            eq(-1, dists[k][3], "sin 0-2 el vértice 3 es inalcanzable");
+        }
+        Random rnd = new Random(11);
+        for (int iter = 0; iter < 300; iter++) {
+            int n = 1 + rnd.nextInt(12);
+            GraphView a = new WorkspaceGraph(n), b = new MatrixGraph(n);
+            int m = rnd.nextInt(n * 2 + 1);
+            for (int e = 0; e < m; e++) { int x = rnd.nextInt(n), y = rnd.nextInt(n); eqB(a.addEdge(x, y), b.addEdge(x, y), "addEdge"); }
+            int[] da = new int[n], db = new int[n];
+            for (int s = 0; s < n; s++) {
+                eq(a.reach(s, da), b.reach(s, db), "conteo de alcanzados");
+                for (int v = 0; v < n; v++) eq(da[v], db[v], "niveles lista vs matriz");
+            }
+        }
+        System.out.println("OK S11: BFS por niveles igual en lista y matriz (diamante, aislado, 300 grafos aleatorios) (detectaría marcar al desencolar o niveles incorrectos)");
+    }
+
+    // ---------------------------------------------------------------- S12
+    private static void s12() {
+        WorkspaceGraph g = new WorkspaceGraph(6);
+        g.addEdge(0, 1); g.addEdge(1, 2); g.addEdge(2, 0); // triángulo
+        g.addEdge(3, 4); // camino de longitud 1; el 5 queda aislado
+        WorkspaceGraph.Partition p = g.scanPartitions();
+        eq(3, p.components, "triángulo, camino y aislado");
+        check(p.cycle, "el triángulo es ciclo");
+        eq(p.componentOf[0], p.componentOf[1], "0 y 1 juntos");
+        eq(p.componentOf[0], p.componentOf[2], "0 y 2 juntos");
+        check(p.componentOf[3] != p.componentOf[0], "el camino es otra componente");
+        check(p.componentOf[5] != p.componentOf[3], "el aislado es otra");
+        WorkspaceGraph line = new WorkspaceGraph(4);
+        line.addEdge(0, 1); line.addEdge(1, 2); line.addEdge(2, 3);
+        WorkspaceGraph.Partition q = line.scanPartitions();
+        eq(1, q.components, "un camino largo es una componente");
+        check(!q.cycle, "un camino no tiene ciclo");
+        System.out.println("OK S12: componentes y ciclo (detectaría marcar la arista al padre como ciclo)");
+    }
+
+    // ---------------------------------------------------------------- S13
+    private static void s13() {
+        SignalLedger l = new SignalLedger(2);
+        WorkspaceTick tick = new WorkspaceTick(l, new BroadcastAgenda(new BinaryHeap()));
+        check(tick.submit(1, 0, 0, 3, 10), "llegada de la señal 1");
+        check(tick.submit(2, 0, 1, 1, 10), "llegada de la señal 2");
+        eq(2, l.size(), "dos señales en el ledger"); check(l.checkInvariants(), "invariantes tras las llegadas");
+        check(!tick.submit(2, 0, 1, 9, 10), "reenviar un id pendiente se rechaza");
+        eq(2, l.size(), "el reenvío no altera el ledger"); eq(1, l.prio(1), "ni la prioridad de la señal original");
+        check(!tick.submit(3, 5, 0, 1, 5), "vence no posterior a la llegada se rechaza");
+        eq(2, l.size(), "la operación inválida no altera el ledger");
+        check(tick.updateIfPending(1, 0), "actualización de pendiente (la posición 1, id 2, pasa a prioridad 0)");
+        eq(1, tick.version(1), "versión sube"); eq(0, tick.version(0), "la otra señal no cambia de versión");
+        int got = tick.commitBroadcast(new int[] {0, 1, 1});
+        eq(1, got, "la señal actualizada (posición 1, prioridad 0) sale antes que la de prioridad 3");
+        eq(SignalLedger.DISPATCHED, tick.state(1), "queda despachada");
+        check(!tick.updateIfPending(1, 7), "no revive una despachada"); eq(SignalLedger.DISPATCHED, tick.state(1), "sigue despachada");
+        check(!tick.submit(2, 6, 1, 0, 20), "reenviar el id de una señal despachada se rechaza");
+        eq(2, l.size(), "el reenvío tras despachar tampoco crea una señal nueva");
+        int ver = tick.version(1);
+        check(!tick.expireIfPending(1), "no caduca una despachada"); eq(ver, tick.version(1), "versión intacta tras operación inválida");
+        eq(1, tick.totals().get(1), "frecuencia del módulo origen (el 1) tras un despacho"); eq(-1, tick.totals().get(0), "el módulo 0 aún no ha difundido");
+        check(tick.expireIfPending(0), "caduca la otra"); eq(SignalLedger.EXPIRED, tick.state(0), "queda caducada");
+        check(!tick.submit(1, 7, 0, 0, 30), "reenviar el id de una caducada se rechaza");
+        eq(-1, tick.commitBroadcast(new int[] {0}), "no hay pendiente");
+        eq(1, tick.broadcasts(), "un único despacho");
+        check(l.checkInvariants(), "invariantes del ledger al final");
+        System.out.println("OK S13: llegada, actualización, despacho, caducidad y reenvío de id con revisión tras cada paso (detectaría mutar el ledger en una orden inválida)");
+    }
+
+    private static String read(Path p) throws IOException { return new String(Files.readAllBytes(p), StandardCharsets.UTF_8); }
+
+    private static void golden(String input, String kind, String goldenDir) throws IOException {
+        InputData d = InputData.load(Paths.get(input));
+        Agenda a = Main.makeAgenda(kind);
+        Simulator.Result r = Simulator.run(d, a);
+        Path g = Paths.get("tests/golden", goldenDir);
+        eqS(read(g.resolve("broadcasts.csv")), Report.broadcastsCsv(r), goldenDir + "/broadcasts.csv");
+        eqS(read(g.resolve("expired.csv")), Report.expiredCsv(r), goldenDir + "/expired.csv");
+        eqS(read(g.resolve("rejected.csv")), Report.rejectedCsv(d, r), goldenDir + "/rejected.csv");
+        eqS(read(g.resolve("stats.csv")), Report.statsCsv(d, r, a), goldenDir + "/stats.csv");
+    }
+
+    private static void expectInputError(Path dir, String what) {
+        try { InputData.load(dir); } catch (InputException e) { return; }
+        throw new AssertionError(what + ": debía lanzar InputException");
+    }
+
+    private static void write(Path dir, String name, String content) throws IOException {
+        Files.write(dir.resolve(name), content.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static void randomCase(Path dir, Random rnd) throws IOException {
+        int nm = 1 + rnd.nextInt(8);
+        StringBuilder mods = new StringBuilder("id\n"), links = new StringBuilder("a,b\n"), sigs = new StringBuilder("id,tick,modulo,prioridad,vence\n"), ops = new StringBuilder("tick,id,nueva_prioridad\n");
+        int[] modId = new int[nm];
+        for (int i = 0; i < nm; i++) { modId[i] = i * 3 + 1; mods.append(modId[i]).append('\n'); }
+        for (int e = rnd.nextInt(nm * 2); e > 0; e--) {
+            int a = rnd.nextInt(nm), b = rnd.nextInt(nm);
+            if (a != b) links.append(modId[a]).append(',').append(modId[b]).append('\n');   // duplicados se ignoran por contrato; el oráculo tolera repetidos
+        }
+        int ns = rnd.nextInt(26);
+        int[] sid = new int[ns], stick = new int[ns];
+        for (int i = 0; i < ns; i++) {
+            sid[i] = 1000 + i * 7 + rnd.nextInt(5);
+            stick[i] = rnd.nextInt(10);
+            sigs.append(sid[i]).append(',').append(stick[i]).append(',').append(modId[rnd.nextInt(nm)]).append(',').append(rnd.nextInt(10)).append(',').append(stick[i] + 1 + rnd.nextInt(8)).append('\n');
+        }
+        if (ns > 0) for (int o = rnd.nextInt(11); o > 0; o--) {
+            int k = rnd.nextInt(ns);
+            ops.append(stick[k] + rnd.nextInt(6)).append(',').append(sid[k]).append(',').append(rnd.nextInt(10)).append('\n');
+        }
+        write(dir, "modules.csv", mods.toString()); write(dir, "links.csv", links.toString());
+        write(dir, "signals.csv", sigs.toString()); write(dir, "ops.csv", ops.toString());
+    }
+
+    // ---------------------------------------------------------------- E2E (flujo completo)
+    private static void e2e() throws Exception {
+        golden("data/demo", "prioridad", "demo_prioridad");
+        golden("data/demo", "fifo", "demo_fifo");
+        golden("data/demo_invalid", "prioridad", "demo_invalid_prioridad");
+        // entradas ilegibles o inválidas para la corrida -> InputException (el CLI sale con código 2)
+        Path tmp = Files.createTempDirectory("g08");
+        expectInputError(tmp, "directorio sin archivos");
+        write(tmp, "modules.csv", "id\n0\n"); write(tmp, "links.csv", "a;b\n"); write(tmp, "signals.csv", "id,tick,modulo,prioridad,vence\n");
+        expectInputError(tmp, "cabecera de links.csv incorrecta");
+        write(tmp, "links.csv", "a,b\n"); write(tmp, "signals.csv", "");
+        expectInputError(tmp, "signals.csv vacío");
+        write(tmp, "signals.csv", "id,tick,modulo,prioridad,vence\n");   // caso vacío válido: sin señales
+        InputData empty = InputData.load(tmp);
+        Simulator.Result er = Simulator.run(empty, new FifoAgenda());
+        eq(0, er.bTick.size(), "sin señales no hay difusiones");
+        eqS("tick,id,receptores,espera\n", Report.broadcastsCsv(er), "cabecera sola con entrada vacía");
+        // equivalencia contra el oráculo independiente en entradas aleatorias pequeñas
+        for (int seed = 1; seed <= 300; seed++) {
+            Path dir = Files.createTempDirectory("g08r");
+            randomCase(dir, new Random(seed));
+            for (int p = 0; p < 2; p++) {
+                boolean prio = p == 1;
+                Oracle o = Oracle.run(dir, prio);
+                InputData d = InputData.load(dir);
+                Simulator.Result r = Simulator.run(d, Main.makeAgenda(prio ? "prioridad" : "fifo"));
+                String ctx = "semilla " + seed + (prio ? " prioridad" : " fifo");
+                eq(o.broadcasts.size(), r.bTick.size(), ctx + ": número de difusiones");
+                for (int i = 0; i < o.broadcasts.size(); i++) {
+                    int[] w = o.broadcasts.get(i);
+                    eq(w[0], r.bTick.get(i), ctx + ": tick #" + i); eq(w[1], r.bId.get(i), ctx + ": id #" + i);
+                    eq(w[2], r.bRecv.get(i), ctx + ": receptores #" + i); eq(w[3], r.bWait.get(i), ctx + ": espera #" + i);
+                }
+                eq(o.expired.size(), r.expId.size(), ctx + ": caducadas");
+                for (int i = 0; i < o.expired.size(); i++) eq(o.expired.get(i), r.expId.get(i), ctx + ": id caducada #" + i);
+            }
+        }
+        System.out.println("OK E2E: salidas doradas (demo, demo_invalid), errores de entrada y 300 casos aleatorios contra el oráculo independiente");
     }
 }

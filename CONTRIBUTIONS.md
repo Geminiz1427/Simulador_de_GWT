@@ -8,9 +8,13 @@ se atribuyen a mi persona.
 | N.º | Título | Contenido | Verificación | SHA |
 |---|---|---|---|---|
 | 1 | Contrato y estructuras base | `docs/CONTRATO.md`; S01 `SignalLedger`, `IntList`; S02 `SignalJournal`; S03 `BroadcastQueue`, `IntStack`; S08/S09 `SignalIds` | `bash test.sh` (5 casos: S01, S02, S03, S08, S09) | 9de757c|
-| 2 | Árboles, heap y agendas | S04/S05 `SignalOrder`; S06 `BalancedSignals`; S07 `Entry`, `EntryQueue`, `BinaryHeap`, `Agenda`, `FifoAgenda`, `BroadcastAgenda` | `bash test.sh` (9 casos: S01 a S09) | se colocará en el siguiente commit |
+| 2 | Árboles, heap y agendas | S04/S05 `SignalOrder`; S06 `BalancedSignals`; S07 `Entry`, `EntryQueue`, `BinaryHeap`, `Agenda`, `FifoAgenda`, `BroadcastAgenda` | `bash test.sh` (9 casos: S01 a S09) | 5d6eb6a |
+| 3 | Red, tick integrado y línea de comandos | S10 `BroadcastTotals`; S11/S12 `GraphView`, `WorkspaceGraph`, `MatrixGraph`; S13 `WorkspaceTick`; `InputData`, `Simulator`, `Report`, `Main`; `run.sh`; `data/demo*`; `tests/golden`; `Oracle` | `bash test.sh` (14 casos: S01 a S13 y E2E  ) | se colocará en el siguiente commit|
+
+**Nota**: E2E son las siglas de end-to-end(de punta a punta). No es una semana: es un caso de prueba que ejecuta el programa completo, desde leer los CSV de entrada hasta escribir los CSV de salida, en lugar de probar una estructura aislada. Es el caso de prueba tests/workspace/TestMain.java.
+
 ## Uso de IA y atribución
-El uso de IA fue mínimo, en su mayoria para busquedas rapidas o consultas, se encuentra más detallado en DECLARACIONES.md
+Se utilizó IA durante el desarrollo, en su mayoria para busquedas rapidas o consultas, se encuentra más detallado en DECLARACIONES.md
 
 ## Fuentes del curso
 Las estructuras de las semanas 1 a 13 parten de las plantillas e invariantes del repositorio `kapumota/CC-232-Java` (basadas en

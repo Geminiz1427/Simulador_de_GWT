@@ -2,6 +2,19 @@
 
 Este documento dice **qué hace cada archivo, de qué depende**. Se amplía con cada commit.
 
+## Flujo de datos
+
+```text
+modules.csv, links.csv, signals.csv, ops.csv
+        │  InputData: valida cada fila (rechaza y anota, no deja índices inconsistentes)
+        ▼
+   Simulator ── por cada tick: 1) llegadas  2) actualizaciones  3) expiración  4) un despacho + difusión
+        │                         │                                              │
+        │                SignalLedger (fuente de verdad)  ◀── Agenda (FIFO | prioridad)    GraphView.reach (BFS)
+        ▼
+   Report ── broadcasts.csv, expired.csv, stats.csv, rejected.csv
+```
+
 Regla de diseño: el **registro (`SignalLedger`)** es la única fuente de verdad del estado de cada señal. La agenda, los
 receptores y las métricas son vistas derivadas: si una operación es inválida, el registro no cambia y por tanto las vistas tampoco.
 
@@ -19,6 +32,8 @@ Se leen en cualquier orden. Orden sugerido: `SignalLedger` → `IntList` → `Br
 | `SignalIds` | S08, S09 | Tabla hash con encadenamiento, clave `int` → valor `int`, con rehash al duplicar | — |
 ## Orden y agendas (semanas 4, 5, 6 y 7)
 
+Orden sugerido: `SignalOrder` → `BalancedSignals` → `Entry` y `EntryQueue` → `BinaryHeap` → `Agenda` → `FifoAgenda` → `BroadcastAgenda`.
+
 | Archivo | Semana | Responsabilidad | Usa |
 |---|---|---|---|
 | `SignalOrder` | S04, S05 | BST por (tick, id): búsqueda, alta, inorder y baja de 0, 1 o 2 hijos | `IntList` |
@@ -29,3 +44,24 @@ Se leen en cualquier orden. Orden sugerido: `SignalLedger` → `IntList` → `Br
 | `Agenda` | S07 | Interfaz común de las agendas de despacho | `SignalLedger` |
 | `FifoAgenda` | S03, S07 | Agenda por orden de llegada; la prioridad no la altera | `Agenda`, `BroadcastQueue`, `SignalLedger` |
 | `BroadcastAgenda` | S07 | Agenda por prioridad con borrado perezoso de entradas obsoletas y caducadas | `Agenda`, `EntryQueue`, `Entry`, `SignalLedger` |
+
+## Capa 3 · Red, estado, simulador y línea de comandos (semanas 10 a 13)
+
+Orden sugerido: `GraphView` → `WorkspaceGraph` → `MatrixGraph` → `BroadcastTotals` → `WorkspaceTick` → `InputException` → `InputData` → `Sorts` → `Simulator` → `Report` → `Main`.
+
+| Archivo | Semana | Responsabilidad | Usa |
+|---|---|---|---|
+| `GraphView` | S11 | Interfaz de la red (grafo no dirigido simple) con `reach` (BFS) y trabajo acumulado | — |
+| `WorkspaceGraph` | S11, S12 | Listas de adyacencia ordenadas, BFS que marca al encolar, componentes y ciclos con DFS (`scanPartitions`) | `GraphView`, `IntList` |
+| `MatrixGraph` | S11 | Misma interfaz con matriz de adyacencia; mismo orden de vecinos | `GraphView` |
+| `BroadcastTotals` | S10 | Map de frecuencia por módulo y dos Sets de receptores únicos (hash y AVL) | `SignalIds`, `BalancedSignals` |
+| `WorkspaceTick` | S13 | Un tick como composición: llegada, actualización, expiración y despacho sobre el registro | `SignalLedger`, `Agenda`, `BroadcastTotals`, `SignalIds` |
+| `InputException` | — | Entrada ilegible o inválida para toda la corrida (el CLI sale con código 2) | — |
+| `InputData` | — | Lee y valida los cuatro CSV; rechaza por fila y continúa | `GraphView`, `WorkspaceGraph`, `MatrixGraph`, `SignalIds`, `IntList`, `InputException` |
+| `Sorts` | — | Ordenamiento por mezcla estable propio | — |
+| `Simulator` | S13 | Bucle de ticks con el orden del contrato; difunde con BFS | `InputData`, `Agenda`, `GraphView`, `SignalLedger`, `SignalIds`, `Sorts`, `IntList` |
+| `Report` | — | Escribe `broadcasts.csv`, `expired.csv`, `stats.csv` y `rejected.csv` | `Simulator`, `InputData`, `Agenda`, `Sorts`, `IntList` |
+| `Main` | — | CLI: `--input`, `--output`, `--agenda fifo|prioridad` | `InputData`, `Simulator`, `Report`, agendas |
+
+Pruebas: `tests/workspace/Oracle.java` reimplementa el contrato con `java.util` y búsqueda lineal, sin compartir código con `src/`,
+y `tests/golden/` guarda las salidas esperadas de `data/demo` y `data/demo_invalid`.
