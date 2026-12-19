@@ -1,0 +1,8 @@
+perfil: principal
+commit: d72508ad6af76b6e1263e1e7fc376aa422e6e8f9
+arbol_limpio: no
+java: openjdk version "21.0.13.1" 2026-11-17
+sistema: Linux x86_64
+jvm_opciones: -Xmx512m
+duracion_s: 4
+comando: bash benchmark.sh --profile principal --seeds data/seeds.csv --output results/principal.csv

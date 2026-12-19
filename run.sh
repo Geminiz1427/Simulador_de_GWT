@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Uso: bash run.sh --input data/demo --output results/demo [--agenda fifo|prioridad]
+# Uso: bash run.sh --input data/demo --output results/demo [--agenda fifo|prioridad|pairing]
 set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p out

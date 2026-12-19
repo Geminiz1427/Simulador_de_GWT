@@ -1,0 +1,3 @@
+agenda,entrada,despachadas,caducadas,cobertura_media,espera_mediana_urgente,espera_mediana_ordinaria,agenda_comparaciones,agenda_insertadas
+prioridad,data/gen/cs166,512,0,1.0000,0,0,128,640
+pairing,data/gen/cs166,512,0,1.0000,0,0,128,640

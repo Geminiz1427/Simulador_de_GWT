@@ -1,0 +1,26 @@
+{
+  "protocolo_version": 2,
+  "fecha": "2026-12-18",
+  "semillas": "data/seeds.csv",
+  "tamanos": [
+    {"modulos": 12, "senales": 128},
+    {"modulos": 24, "senales": 512},
+    {"modulos": 48, "senales": 2048}
+  ],
+  "regimenes": ["normal", "estructurado", "adversarial"],
+  "agendas_principal": ["fifo", "prioridad"],
+  "cs166": {"entrada": "adversarial 48 modulos 2048 senales", "agendas": ["prioridad", "pairing"]},
+  "externa": {
+    "mapa": "data/movingai/16room_000.map",
+    "modulos": 48,
+    "senales": 512,
+    "regimen": "adversarial",
+    "agendas": ["fifo", "prioridad"]
+  },
+  "capacidad_canal_por_tick": 1,
+  "clase_urgente_prioridades": "0..2",
+  "jvm": "-Xmx512m",
+  "metrica_principal": "conteos de operaciones",
+  "reloj_de_pared": "no se usa",
+  "repeticiones": "1 por variante y configuracion (conteos deterministas)"
+}

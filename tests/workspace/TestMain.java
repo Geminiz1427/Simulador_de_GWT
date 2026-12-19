@@ -8,7 +8,7 @@ import java.nio.file.Paths;
 import java.util.Random;
 
 /**
- * Pruebas sin dependencias externas. Uso: java -cp out workspace.TestMain [--case S01..S13|E2E].
+ * Pruebas sin dependencias externas. Uso: java -cp out workspace.TestMain [--case S01..S13|E2E|CS166|EXT].
  * Código de salida: 0 todo bien, 1 alguna falla, 3 hay casos pendientes (aún no implementados), 2 uso incorrecto.
  * Cada prueba incluye una aserción falsable y dice qué defecto detectaría.
  */
@@ -30,8 +30,8 @@ public final class TestMain {
     public static void main(String[] args) {
         String only = null;
         if (args.length == 2 && args[0].equals("--case")) only = args[1];
-        else if (args.length != 0) { System.err.println("Uso: TestMain [--case S01..S13|E2E]"); System.exit(2); }
-        String[] names = {"S01", "S02", "S03", "S04", "S05", "S06", "S07", "S08", "S09", "S10", "S11", "S12", "S13", "E2E"};
+        else if (args.length != 0) { System.err.println("Uso: TestMain [--case S01..S13|E2E|CS166|EXT]"); System.exit(2); }
+        String[] names = {"S01", "S02", "S03", "S04", "S05", "S06", "S07", "S08", "S09", "S10", "S11", "S12", "S13", "E2E", "CS166", "EXT"};
         int ok = 0, fail = 0, pend = 0;
         boolean matched = false;
         for (String n : names) {
@@ -65,6 +65,8 @@ public final class TestMain {
             case "S12": s12(); return true;
             case "S13": s13(); return true;
             case "E2E": e2e(); return true;
+            case "CS166": cs166(); return true;
+            case "EXT": ext(); return true;
             default: return false;
         }
     }
@@ -507,5 +509,123 @@ public final class TestMain {
             }
         }
         System.out.println("OK E2E: salidas doradas (demo, demo_invalid), errores de entrada y 300 casos aleatorios contra el oráculo independiente");
+    }
+
+    // ---------------------------------------------------------------- CS166 (extensión)
+    private static void cs166() {
+        // traza propia: cuatro señales del mismo tick; sale por prioridad y, a igual prioridad, por id
+        int[] prios = {3, 6, 2, 5};
+        int[] want = {12, 10, 13, 11};
+        EntryQueue bin = new BinaryHeap(), pai = new PairingHeap();
+        for (int i = 0; i < 4; i++) { Entry e = new Entry(i, 0, prios[i], 0, 10 + i); bin.insert(e); pai.insert(e); }
+        for (int k = 0; k < 4; k++) {
+            eq(want[k], pai.extractMin().id, "pairing: orden de la traza #" + k);
+            eq(want[k], bin.extractMin().id, "binario: orden de la traza #" + k);
+        }
+        check(pai.extractMin() == null && bin.extractMin() == null, "ambas vacías devuelven null");
+        // equivalencia en secuencias aleatorias de altas y extracciones (cola con empates)
+        Random rnd = new Random(166);
+        for (int it = 0; it < 200; it++) {
+            EntryQueue b = new BinaryHeap(), p = new PairingHeap();
+            int next = 0;
+            for (int step = 0; step < 150; step++) {
+                if (rnd.nextInt(3) > 0 || b.size() == 0) {
+                    Entry e = new Entry(next, 0, rnd.nextInt(4), rnd.nextInt(3), next);
+                    next++;
+                    b.insert(e); p.insert(e);
+                } else {
+                    Entry x = b.extractMin(), y = p.extractMin();
+                    eq(x.id, y.id, "extracción " + it + "/" + step);
+                }
+                eq(b.size(), p.size(), "tamaños iguales");
+            }
+            while (b.size() > 0) eq(b.extractMin().id, p.extractMin().id, "vaciado " + it);
+            eq(0, p.size(), "pairing vacío");
+        }
+        // misma política con actualizaciones y caducidades: las dos agendas despachan lo mismo y descartan lo mismo
+        for (int it = 0; it < 100; it++) {
+            SignalLedger l = new SignalLedger(4);
+            BroadcastAgenda a = new BroadcastAgenda(new BinaryHeap()), c = new BroadcastAgenda(new PairingHeap());
+            int n = 0;
+            for (int step = 0; step < 120; step++) {
+                int r = rnd.nextInt(10);
+                if (r < 4 || n == 0) {
+                    int idx = l.appendSignal(n++, step, 0, rnd.nextInt(10), step + 1 + rnd.nextInt(30));
+                    a.arrive(l, idx); c.arrive(l, idx);
+                } else if (r < 6) {
+                    int idx = rnd.nextInt(n);
+                    if (l.state(idx) == SignalLedger.PENDING) { l.setPrio(idx, rnd.nextInt(10)); l.bumpVersion(idx); a.update(l, idx); c.update(l, idx); }
+                } else if (r < 7) {
+                    int idx = rnd.nextInt(n);
+                    if (l.state(idx) == SignalLedger.PENDING) l.setState(idx, SignalLedger.EXPIRED);
+                } else {
+                    int sa = a.next(l), sc = c.next(l);
+                    eq(sa, sc, "misma señal despachada " + it + "/" + step);
+                    if (sa >= 0) l.setState(sa, SignalLedger.DISPATCHED);
+                }
+            }
+            eq(a.inserted(), c.inserted(), "insertadas"); eq(a.extracted(), c.extracted(), "extraídas");
+            eq(a.staleDiscards(), c.staleDiscards(), "obsoletas descartadas"); eq(a.expiredDiscards(), c.expiredDiscards(), "caducadas descartadas");
+        }
+        check(pai.comparisons() > 0 && bin.comparisons() > 0, "las comparaciones se cuentan");
+        // contraejemplo de peor caso: altas crecientes dejan la raíz con n-1 hijos y la primera extracción paga por todos
+        EntryQueue b1 = new BinaryHeap(), p1 = new PairingHeap();
+        for (int i = 1; i <= 1000; i++) { Entry e = new Entry(i, 0, i, 0, i); b1.insert(e); p1.insert(e); }
+        long bc = b1.comparisons(), pc = p1.comparisons();
+        b1.extractMin(); p1.extractMin();
+        eq(18, b1.comparisons() - bc, "binario: comparaciones de la primera extracción");
+        eq(998, p1.comparisons() - pc, "pairing: la primera extracción cuesta n-2 comparaciones (peor caso)");
+        while (b1.size() > 0) { b1.extractMin(); p1.extractMin(); }
+        eq(15965, b1.comparisons(), "binario: total de 1000 altas y 1000 extracciones");
+        eq(4261, p1.comparisons(), "pairing: total; gana en conjunto por amortización");
+        System.out.println("OK CS166: pairing heap y heap binario despachan lo mismo, con empates, actualizaciones y caducadas; contraejemplo de peor caso reproducido (detectaría perder un hijo en la segunda pasada)");
+    }
+
+    private static void writeMap(Path dir, String name, String body, int h, int w) throws IOException {
+        write(dir, name, "type octile\nheight " + h + "\nwidth " + w + "\nmap\n" + body);
+    }
+
+    // ---------------------------------------------------------------- EXT (carga externa)
+    private static void ext() throws Exception {
+        Path tmp = Files.createTempDirectory("g08map");
+        // 2x2 abierto: orden BFS (0,0), (1,0), (0,1), (1,1); las cuatro aristas ortogonales forman un ciclo
+        writeMap(tmp, "a.map", "..\n..\n", 2, 2);
+        WorkspaceGraph sq = MovingAi.load(tmp.resolve("a.map"), 48);
+        eq(4, sq.vertexCount(), "2x2: módulos"); eq(4, sq.edgeCount(), "2x2: aristas");
+        check(sq.hasEdge(0, 1) && sq.hasEdge(0, 2) && sq.hasEdge(1, 3) && sq.hasEdge(2, 3), "2x2: aristas ortogonales");
+        check(!sq.hasEdge(0, 3) && !sq.hasEdge(1, 2), "2x2: sin diagonales");
+        // el orden de vecinos (arriba, abajo, izquierda, derecha) fija los índices: abajo se descubre antes que derecha
+        writeMap(tmp, "o.map", "...\n.@@\n", 2, 3);
+        WorkspaceGraph ord = MovingAi.load(tmp.resolve("o.map"), 48);
+        eq(4, ord.vertexCount(), "orden: módulos"); eq(3, ord.edgeCount(), "orden: aristas");
+        check(ord.hasEdge(0, 1) && ord.hasEdge(0, 2) && ord.hasEdge(2, 3), "orden: (0,0)-(1,0), (0,0)-(0,1) y (0,1)-(0,2)");
+        check(!ord.hasEdge(1, 3), "orden: si la derecha se descubriera antes que abajo, el canal sería 1-3");
+        // un muro corta el mapa: solo cuenta lo alcanzable desde la primera celda
+        writeMap(tmp, "b.map", "..@..\n", 1, 5);
+        WorkspaceGraph cut = MovingAi.load(tmp.resolve("b.map"), 48);
+        eq(2, cut.vertexCount(), "con muro: solo las celdas alcanzables"); eq(1, cut.edgeCount(), "con muro: una arista");
+        // límite de módulos
+        WorkspaceGraph two = MovingAi.load(tmp.resolve("a.map"), 2);
+        eq(2, two.vertexCount(), "límite de módulos"); eq(1, two.edgeCount(), "límite: una arista");
+        // sin celdas transitables / cabecera inválida
+        writeMap(tmp, "c.map", "@@\n", 1, 2);
+        boolean failed = false;
+        try { MovingAi.load(tmp.resolve("c.map"), 48); } catch (IOException e) { failed = true; }
+        check(failed, "mapa sin celdas transitables debe fallar");
+        write(tmp, "d.map", "nada\n");
+        failed = false;
+        try { MovingAi.load(tmp.resolve("d.map"), 48); } catch (IOException e) { failed = true; }
+        check(failed, "mapa sin cabecera type debe fallar");
+        // mapa real contra el verificador independiente (java.util, otra implementación del BFS)
+        Path real = Paths.get("data/movingai/16room_000.map");
+        WorkspaceGraph g = MovingAi.load(real, 48);
+        eq(48, g.vertexCount(), "mapa real: 48 módulos");
+        int[][] edges = Oracle.mapEdges(real, 48);
+        eq(edges.length, g.edgeCount(), "mapa real: número de aristas coincide con el verificador");
+        for (int[] e : edges) check(g.hasEdge(e[0], e[1]), "arista " + e[0] + "-" + e[1] + " del verificador presente");
+        eq(77, g.edgeCount(), "mapa real: 77 aristas inducidas");
+        WorkspaceGraph.Partition part = g.scanPartitions();
+        eq(1, part.components, "las 48 celdas descubiertas por BFS forman una sola componente");
+        System.out.println("OK EXT: importador Moving AI (2x2, muro, límite, errores y mapa real contra el verificador independiente) (detectaría un orden de vecinos o una arista duplicada distintos)");
     }
 }

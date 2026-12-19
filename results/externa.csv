@@ -1,0 +1,3 @@
+perfil,regimen,modulos,senales,semilla,agenda,estado,despachadas,caducadas,cobertura_media,modulos_sin_cobertura,despachadas_urgentes,caducadas_urgentes,espera_mediana_urgente,espera_max_urgente,despachadas_ordinarias,caducadas_ordinarias,espera_mediana_ordinaria,espera_max_ordinaria,agenda_comparaciones,agenda_insertadas,agenda_extraidas,agenda_descartes_obsoletos,agenda_descartes_caducados,agenda_tam_max,bfs_trabajo,filas_rechazadas
+externa,adversarial,48,512,3,fifo,ok,440,72,1.0000,0,128,24,85,126,312,48,83,129,0,512,512,0,72,183,67760,1
+externa,adversarial,48,512,3,prioridad,ok,405,107,1.0000,0,183,0,2,8,222,107,18,271,10655,698,698,174,119,282,62370,44

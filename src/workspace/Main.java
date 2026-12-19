@@ -4,7 +4,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 
-/** CLI: java -cp out workspace.Main --input DIR --output DIR [--agenda fifo|prioridad]. 
+/** CLI: java -cp out workspace.Main --input DIR --output DIR [--agenda fifo|prioridad|pairing]. 
  * Códigos: 0 ok, 2 uso/entrada inválida, 1 fallo interno. */
 public final class Main {
     private Main() { }
@@ -13,6 +13,7 @@ public final class Main {
         switch (kind) {
             case "fifo": return new FifoAgenda();
             case "prioridad": return new BroadcastAgenda(new BinaryHeap(), "prioridad");
+            case "pairing": return new BroadcastAgenda(new PairingHeap(), "pairing");
             default: return null;
         }
     }
@@ -48,7 +49,7 @@ public final class Main {
     }
 
     private static void usage(String msg) {
-        System.err.println("Uso: java -cp out workspace.Main --input DIR --output DIR [--agenda fifo|prioridad]  (" + msg + ")");
+        System.err.println("Uso: java -cp out workspace.Main --input DIR --output DIR [--agenda fifo|prioridad|pairing]  (" + msg + ")");
         System.exit(2);
     }
 }

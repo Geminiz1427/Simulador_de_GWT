@@ -1,5 +1,7 @@
 # Evidencia individual (rol A): matriz de las semanas
 
+Cada fila enlaza concepto, operación, código, invariante, costo, prueba ejecutable y una traza. Las trazas se calcularon ejecutando.
+
 | Semana | Operación y código | Invariante | Costo | Prueba y defecto que detecta | Traza | Origen y cambios |
 |---|---|---|---|---|---|---|
 | S01 | Guardar señales y sucesos del tick · `SignalLedger.appendSignal`, `IntList` | 0 ≤ tamaño ≤ capacidad; al crecer, cada señal conserva id, origen, prioridad y vencimiento | Acceso O(1); alta O(1) amortizado; crecer ×2 cuesta O(n) | `bash test.sh --case S01`: cruza el límite con la primera señal de un módulo aislado. Detecta un `resize` que no copie algún arreglo. | Capacidad tras 9 altas desde 1: 1, 2, 4, 4, 8, 8, 8, 8, 16 | `ArrayStack` indexado (`semana01_arrays/Semana01_ArraysDinamicos1.java`). Cambios: arreglos paralelos por campo, `IntList` con `insertAt` y `removeAt`, registro de sucesos. |
@@ -19,3 +21,9 @@
 Semanas acreditadas en este commit: 13 de 13.
 
 Cómo ejecutar cualquier prueba: `bash test.sh --case SNN`.
+
+## Extensión CS166 (pairing heap)
+
+| Operación y código | Invariante | Costo | Prueba | Traza |
+|---|---|---|---|---|
+| `PairingHeap.insert` y `extractMin` sobre `EntryQueue` | Cada nodo ≤ sus hijos; la agenda despacha lo mismo que con el heap binario | Alta O(1); extracción O(log n) amortizado, O(n) en el peor caso de una extracción | `bash test.sh --case CS166`: 200 secuencias aleatorias y 100 con actualizaciones y caducadas | Alta de prioridades 3, 6, 2, 5 (ids 10 a 13): sale `12 10 13 11` |

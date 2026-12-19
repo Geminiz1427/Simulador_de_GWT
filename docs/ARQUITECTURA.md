@@ -45,7 +45,7 @@ Orden sugerido: `SignalOrder` → `BalancedSignals` → `Entry` y `EntryQueue` �
 | `FifoAgenda` | S03, S07 | Agenda por orden de llegada; la prioridad no la altera | `Agenda`, `BroadcastQueue`, `SignalLedger` |
 | `BroadcastAgenda` | S07 | Agenda por prioridad con borrado perezoso de entradas obsoletas y caducadas | `Agenda`, `EntryQueue`, `Entry`, `SignalLedger` |
 
-## Capa 3 · Red, estado, simulador y línea de comandos (semanas 10 a 13)
+## Red, estado, simulador y línea de comandos (semanas 10 a 13)
 
 Orden sugerido: `GraphView` → `WorkspaceGraph` → `MatrixGraph` → `BroadcastTotals` → `WorkspaceTick` → `InputException` → `InputData` → `Sorts` → `Simulator` → `Report` → `Main`.
 
@@ -62,6 +62,20 @@ Orden sugerido: `GraphView` → `WorkspaceGraph` → `MatrixGraph` → `Broadcas
 | `Simulator` | S13 | Bucle de ticks con el orden del contrato; difunde con BFS | `InputData`, `Agenda`, `GraphView`, `SignalLedger`, `SignalIds`, `Sorts`, `IntList` |
 | `Report` | — | Escribe `broadcasts.csv`, `expired.csv`, `stats.csv` y `rejected.csv` | `Simulator`, `InputData`, `Agenda`, `Sorts`, `IntList` |
 | `Main` | — | CLI: `--input`, `--output`, `--agenda fifo|prioridad` | `InputData`, `Simulator`, `Report`, agendas |
+
+## Extensión CS166, generador, carga externa y campaña (semana 13 y extensión)
+
+Orden sugerido: `PairingHeap` → `Generator` → `MovingAi` → `benchmark.sh` → `scripts/`.
+
+| Archivo | Semana | Responsabilidad | Usa |
+|---|---|---|---|
+| `PairingHeap` | CS166 | Heap enlazado con la misma interfaz que el heap binario: alta O(1), extracción con emparejamiento en dos pasadas | `Entry`, `EntryQueue` |
+| `Main` (modificado) | — | Añade `--agenda pairing`, que usa `BroadcastAgenda` con `PairingHeap` | `PairingHeap` |
+| `Generator` | — | Genera redes y señales de los tres regímenes con un LCG propio y semilla | — |
+| `MovingAi` | — | Importa las primeras 48 celdas transitables del mapa 16room_000 como módulos y canales | `WorkspaceGraph` |
+| `benchmark.sh` | — | Campaña: perfiles `principal`, `cs166` y `externa`; escribe resúmenes, crudos, huellas y plataforma | `Generator`, `MovingAi`, `Main` |
+| `scripts/generar_hashes.sh`, `scripts/verificar_datos.sh` | — | Huellas SHA-256 y reproducción de la carga externa | `MovingAi` |
+Los experimentos solo cambian la agenda (`--agenda`): el simulador, el contrato y las entradas son los mismos para las dos variantes.
 
 Pruebas: `tests/workspace/Oracle.java` reimplementa el contrato con `java.util` y búsqueda lineal, sin compartir código con `src/`,
 y `tests/golden/` guarda las salidas esperadas de `data/demo` y `data/demo_invalid`.

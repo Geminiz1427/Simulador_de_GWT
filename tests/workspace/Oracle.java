@@ -11,8 +11,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * VERIFICADOR INDEPENDIENTE (solo pruebas).
- * Reimplementa el contrato con colecciones de java.util y búsqueda lineal,
+ * VERIFICADOR INDEPENDIENTE (solo pruebas). Reimplementa el contrato con colecciones de java.util y búsqueda lineal,
  * sin compartir código con src/. Solo admite entradas válidas (las que produce RandomCase).
  */
 final class Oracle {
@@ -87,5 +86,43 @@ final class Oracle {
         List<String> r = new ArrayList<>();
         for (int i = 1; i < all.size(); i++) if (!all.get(i).trim().isEmpty()) r.add(all.get(i).trim());
         return r;
+    }
+
+    /**
+     * Verificador independiente del importador de mapas Moving AI: BFS con ArrayDeque y HashMap
+     * (4 direcciones: arriba, abajo, izquierda, derecha) sobre las primeras max celdas transitables;
+     * devuelve las aristas ortogonales inducidas {i, j} con i &lt; j (índices = orden de descubrimiento).
+     */
+    static int[][] mapEdges(Path map, int max) throws IOException {
+        List<String> all = Files.readAllLines(map);
+        List<String> grid = all.subList(4, all.size());
+        int h = grid.size(), w = grid.get(0).length();
+        int start = -1;
+        for (int r = 0; r < h && start < 0; r++) for (int c = 0; c < w; c++) if (grid.get(r).charAt(c) == '.') { start = r * w + c; break; }
+        Map<Integer, Integer> idx = new HashMap<>();
+        List<Integer> order = new ArrayList<>();
+        ArrayDeque<Integer> q = new ArrayDeque<>();
+        Map<Integer, Boolean> seen = new HashMap<>();
+        q.add(start); seen.put(start, true);
+        int[] dr = {-1, 1, 0, 0}, dc = {0, 0, -1, 1};
+        while (!q.isEmpty() && order.size() < max) {
+            int u = q.poll();
+            idx.put(u, order.size()); order.add(u);
+            for (int k = 0; k < 4; k++) {
+                int r = u / w + dr[k], c = u % w + dc[k];
+                if (r < 0 || c < 0 || r >= h || c >= w || grid.get(r).charAt(c) != '.') continue;
+                int v = r * w + c;
+                if (seen.containsKey(v)) continue;
+                seen.put(v, true); q.add(v);
+            }
+        }
+        List<int[]> edges = new ArrayList<>();
+        for (int u : order) for (int k = 0; k < 4; k++) {
+            int r = u / w + dr[k], c = u % w + dc[k];
+            if (r < 0 || c < 0 || r >= h || c >= w) continue;
+            Integer j = idx.get(r * w + c);
+            if (j != null && j > idx.get(u)) edges.add(new int[] {idx.get(u), j});
+        }
+        return edges.toArray(new int[0][]);
     }
 }

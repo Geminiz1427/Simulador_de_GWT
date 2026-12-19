@@ -1,0 +1,8 @@
+perfil: externa
+commit: sin-git
+arbol_limpio: sin-git
+java: openjdk version "21.0.13.1" 2026-11-17
+sistema: Linux x86_64
+jvm_opciones: -Xmx512m
+duracion_s: 1
+comando: bash benchmark.sh --profile externa --seeds data/seeds.csv --output results/externa.csv
